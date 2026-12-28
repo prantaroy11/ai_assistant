@@ -11,6 +11,8 @@ client=OpenAI(
     api_key=os.getenv("API_KEY")
 )
 
+MAX_STEPS=5
+
 messages=[]
 
 messages.append(
@@ -31,25 +33,33 @@ while True:
             "content":user_input
         }
     )
+    #chain tool calling
+    for step in range(MAX_STEPS):
+        response=client.chat.completions.create(
+                model=os.getenv("MODEL"),
+                messages=messages,
+                tools=TOOLS
+            )
+        
+        msg=response.choices[0].message
 
-    response=client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=messages,
-        tools=TOOLS
-    )
+        if not msg.tool_calls:
+            break
 
-    msg=response.choices[0].message
-
-    if msg.tool_calls:
         messages.append(msg)
 
         for tool_call in msg.tool_calls:
             func_name=tool_call.function.name 
-            func_arg=json.loads(tool_call.function.arguments or "{}")
+            func_arg={}
 
-            fn=FUNCTION_NAME_TO_FUNCTION_MAP.get(func_name)
-            result=fn(**func_arg)
+            try:
+                func_arg=json.loads(tool_call.function.arguments)
+                fn=FUNCTION_NAME_TO_FUNCTION_MAP.get(func_name)
+                result=fn(**func_arg)
 
+            except Exception as e:
+                result=f"Error calling function {func_name}: {str(e)}"
+            
             messages.append(
                 {
                     "role":"tool",
@@ -57,15 +67,18 @@ while True:
                     "content":str(result)
                 }
             )
-        #2nd call the LLM 
-        response=client.chat.completions.create(
-            model=os.getenv("MODEL"),
-            messages=messages
+    #Run out of steps and the model did not provide a final answer
+    else:
+        fallback="Sorry, I couldn't provide a final answer within the allowed steps."
+        messages.append(
+            {
+                "role":"assistant",
+                "content":fallback
+            }
         )
-
-        msg=response.choices[0].message
-        
-
+        print("\nAssistant: "+fallback)
+        continue
+    
     messages.append(
         {
             "role":"assistant",

@@ -8,6 +8,9 @@ def get_city_weather(city):
     url=f"https://wttr.in/{city}?format=3"
     return requests.get(url,timeout=10).text
 
+def get_city():
+    return "Kolkata"
+
 TOOLS=[
     {
         "type":"function",
@@ -35,10 +38,22 @@ TOOLS=[
                 }
             }
         }
+    },
+    {
+        "type":"function",
+        "function":{
+            "name":"get_city",
+            "description":"Get the name of the city if the city is not provided by the user",
+            "parameters":{
+                "type":"object",
+                "properties":{}
+            }
+        }
     }
 ]
 
 FUNCTION_NAME_TO_FUNCTION_MAP={
     "get_current_time":get_current_time,
-    "get_city_weather":get_city_weather
+    "get_city_weather":get_city_weather,
+    "get_city":get_city
 }
