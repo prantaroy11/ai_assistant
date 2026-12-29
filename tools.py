@@ -1,12 +1,16 @@
 from datetime import datetime
+import json
 import requests
+from Utilities.utilities import log
 
 def get_current_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 def get_city_weather(city):
     url=f"https://wttr.in/{city}?format=3"
-    return requests.get(url,timeout=10).text
+    response=requests.get(url,timeout=10)
+    response.raise_for_status()
+    return response.text
 
 def get_city():
     return "Kolkata"
@@ -35,7 +39,8 @@ TOOLS=[
                         "type":"string",
                         "description":"The name of the city to get the weather for"
                     }
-                }
+                },
+                "required":["city"]
             }
         }
     },
@@ -57,3 +62,19 @@ FUNCTION_NAME_TO_FUNCTION_MAP={
     "get_city_weather":get_city_weather,
     "get_city":get_city
 }
+
+def run_tool(tool_call):
+    func_name=tool_call.function.name 
+    func_arg={}
+
+    try:
+        func_arg=json.loads(tool_call.function.arguments)
+        log(f"Calling function {func_name} with arguments: {func_arg}")
+        fn=FUNCTION_NAME_TO_FUNCTION_MAP.get(func_name)
+        result=fn(**func_arg)
+
+    except Exception as e:
+        result=f"Error calling function {func_name}: {str(e)}"
+    
+    log(f" Function {func_name} returned: {result}")
+    return result

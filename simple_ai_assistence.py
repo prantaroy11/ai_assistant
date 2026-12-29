@@ -1,8 +1,14 @@
+#standard library imports
+import os
+
+#third party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, FUNCTION_NAME_TO_FUNCTION_MAP
-import json
-import os
+
+#local imports
+from tools import TOOLS,run_tool
+from Utilities.utilities import log
+
 
 load_dotenv()
 
@@ -45,21 +51,12 @@ while True:
 
         if not msg.tool_calls:
             break
+        log(f"Step {step+1}: Model requested: {msg.tool_calls[0].function.name} with arguments: {msg.tool_calls[0].function.arguments}")
 
         messages.append(msg)
 
         for tool_call in msg.tool_calls:
-            func_name=tool_call.function.name 
-            func_arg={}
-
-            try:
-                func_arg=json.loads(tool_call.function.arguments)
-                fn=FUNCTION_NAME_TO_FUNCTION_MAP.get(func_name)
-                result=fn(**func_arg)
-
-            except Exception as e:
-                result=f"Error calling function {func_name}: {str(e)}"
-            
+            result=run_tool(tool_call)
             messages.append(
                 {
                     "role":"tool",
@@ -86,4 +83,4 @@ while True:
         }
     )
 
-    print("\nAssistant:",msg.content)
+    print("\nAssistant:",msg.content or "")
